@@ -238,6 +238,13 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
       <div class="ustats" id="ustats"></div>
       <small>Counts audio sent to Groq (free tier: 7,200 s/hour, 28,800 s/day; your plan may differ). The limit is a rolling window, so room frees up as your oldest dictations age out.</small>
     </div>
+    <div id="menuBarSec" style="display:none;grid-column:1/-1"><h2>Menu bar</h2>
+    <div class="tog-list" style="display:grid;gap:10px">
+      <label class="tog"><input type="checkbox" id="mbOn">Show Voxa in the menu bar<small style="display:block">Closing the window keeps Voxa running up there.</small></label>
+      <label class="f">Dock icon<select id="mbDock"><option value="open">Only while the window is open</option><option value="always">Always</option><option value="never">Never (menu bar only)</option></select></label>
+      <label class="tog"><input type="checkbox" id="mbStart">Open the window when Voxa starts</label>
+      <label class="tog"><input type="checkbox" id="mbLogin">Open Voxa at login</label>
+    </div></div>
     <h2>Desktop access</h2>
     <div class="perm" id="perms"></div>
     <div class="btnrow"><button id="permBtn">Grant access</button><button id="manageBtn">Manage permissions</button><button id="openDir">Open Voxa folder</button><button id="micRef">Refresh microphones</button><button id="testPaste">Test paste in 3s</button></div>
@@ -263,7 +270,7 @@ const MODES=[
 const isWin=()=>plat==='win32';const isMac=()=>plat==='darwin';const MACUA=/Mac/.test(navigator.platform||navigator.userAgent);
 let axMissing=false,micDenied=false,pendingSel=null;
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:MACUA?'whisper-cli -m "$HOME/whisper/ggml-base.en.bin" -f "{file}" -nt -np':'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:MACUA?['AltRight']:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:MACUA?'whisper-cli -m "$HOME/whisper/ggml-base.en.bin" -f "{file}" -nt -np':'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:MACUA?['AltRight']:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true,menuBar:true,dock:'open',showOnStart:true,openAtLogin:false},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -313,7 +320,15 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.d){st.dict[
 document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.target.closest('[data-sx]');if(a){st.dict.splice(+a.dataset.dx,1);save();renderRows()}if(b){st.snips.splice(+b.dataset.sx,1);save();renderRows()}});
 $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').value.trim(),to:$('#dTo').value.trim()});$('#dFrom').value=$('#dTo').value='';save();renderRows()};
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
-function bindSettings(){const c=st.cfg;
+function macPush(){if(!isMac()||!D?.macPrefs)return;const c=st.cfg;D.macPrefs.set({menuBar:c.menuBar!==false,dock:c.dock||'open',showOnStart:c.showOnStart!==false,openAtLogin:!!c.openAtLogin}).catch(()=>{})}
+function bindMac(){const sec=$('#menuBarSec');if(!sec)return;sec.style.display=isMac()?'':'none';if(!isMac())return;const c=st.cfg;
+ $('#mbOn').checked=c.menuBar!==false;$('#mbDock').value=c.dock||'open';$('#mbStart').checked=c.showOnStart!==false;$('#mbLogin').checked=!!c.openAtLogin;
+ const dis=()=>{const off=!$('#mbOn').checked;$('#mbDock').disabled=off;if(off)$('#mbDock').value='always';else $('#mbDock').value=c.dock||'open'};dis();
+ $('#mbOn').onchange=()=>{c.menuBar=$('#mbOn').checked;dis();save();macPush()};
+ $('#mbDock').onchange=()=>{c.dock=$('#mbDock').value;save();macPush()};
+ $('#mbStart').onchange=()=>{c.showOnStart=$('#mbStart').checked;save();macPush()};
+ $('#mbLogin').onchange=()=>{c.openAtLogin=$('#mbLogin').checked;save();macPush()}}
+function bindSettings(){const c=st.cfg;bindMac();
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
  $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).onchange=()=>{c[k]=$('#'+k).value.trim();save();$('#wakeEx').textContent=c.wake;status()};
@@ -577,13 +592,13 @@ function macKC(c){return c in MKC?MKC[c]:null}function keyOk(c){return isMac()?m
 const KN={BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`'};
 function keyName(c){const m=/^(Control|Alt|Shift|Meta)(Left|Right)$/.exec(c);if(m)return m[2]+' '+(isMac()?(m[1]==='Meta'?'Cmd':m[1]==='Alt'?'Option':m[1]):(m[1]==='Meta'?'Win':m[1]==='Control'?'Ctrl':m[1]));if(c==='Fn')return 'Fn';return KN[c]||c.replace(/^(Key|Digit)/,'')}
 function showKey(){const b=$('#keyCap');if(b)b.textContent=st.cfg.holdKeys.map(keyName).join(' + ');const r=$('#fnRow'),h=$('#fnHint');if(r)r.style.display=isMac()?'':'none';if(h)h.style.display=isMac()&&st.cfg.holdKeys.includes('Fn')?'':'none'}
-$('#useFn').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}st.cfg.holdKeys=['Fn'];save();log('talk key set to Fn');startWatcher();showKey();status()};
+$('#useFn').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}st.cfg.holdKeys=['Fn'];save();setTray();log('talk key set to Fn');startWatcher();showKey();status()};
 $('#fnOpen').onclick=()=>D.childProcess.exec('open "x-apple.systempreferences:com.apple.Keyboard-Settings.extension"');
 const isModCode=c=>/^(Control|Alt|Shift|Meta)(Left|Right)$/.test(c);
 $('#keyCap').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}
  const b=$('#keyCap'),down=new Set();b.textContent='Press your key now…';b.focus();let done=false;
  const end=ok=>{if(done)return;done=true;removeEventListener('keydown',onD,true);removeEventListener('keyup',onU,true);
-  if(ok){const ks=[...down].filter(keyOk).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
+  if(ok){const ks=[...down].filter(keyOk).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();setTray();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
   startWatcher();showKey();status()};
  const onD=e=>{e.preventDefault();e.stopPropagation();if(e.repeat)return;if(e.code==='Escape'){down.clear();return end(false)}
   down.add(e.code);b.textContent=[...down].map(keyName).join(' + ');if(!isModCode(e.code))setTimeout(()=>end(true),120)};
@@ -741,8 +756,13 @@ function icon(size,tray){const c=document.createElement('canvas');c.width=c.heig
  g.fillStyle='#0b0a0b';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();g.fillStyle='#ff2e93';g.beginPath();g.arc(128,128,78,0,7);g.fill();
  g.fillStyle='#111110';[[-36,26],[-18,48],[0,64],[18,44],[36,22]].forEach(([x,h])=>{g.beginPath();g.roundRect(128+x-6,128-h/2,12,h,6);g.fill()});return c.toDataURL('image/png')}
 async function setTray(){if(!D?.tray)return;try{if((await D.permissions.state('menu-bar'))!=='granted')return;
- await D.tray.set({icon:icon(64,true),title:phase==='rec'?'● Rec':'',toolTip:phase==='rec'?'Listening — press your hotkey to finish':'Voxa · '+(MODES.find(m=>m.id===st.cfg.mode)?.n||''),
-  menu:[...MODES.map(m=>({label:m.n,type:'radio',checked:st.cfg.mode===m.id,click:()=>{st.cfg.mode=m.id;save();renderChips();setTray()}})),{type:'separator'},{label:'Open Voxa',click:()=>D.window.show()}]})}catch(e){console.warn(e)}}
+ const mac=isMac(),rec=phase==='rec';
+ const modes=MODES.map(m=>({label:m.n,type:'radio',checked:st.cfg.mode===m.id,click:()=>{st.cfg.mode=m.id;save();renderChips();setTray()}}));
+ const menu=mac?[{label:rec?'Listening…':phase==='busy'?'Working…':'Hold '+st.cfg.holdKeys.map(keyName).join(' + ')+' to talk',enabled:false},{type:'separator'},...modes,{type:'separator'},
+  {label:'Open Voxa',click:()=>D.window.show()},{label:'Settings…',click:async()=>{await D.window.show();$('[data-v=settings]').click()}},{type:'separator'},{label:'Quit Voxa',click:()=>D.app.quit()}]
+  :[...modes,{type:'separator'},{label:'Open Voxa',click:()=>D.window.show()}];
+ await D.tray.set({icon:icon(64,true),title:rec?'● Rec':'',toolTip:rec?'Listening — press your hotkey to finish':'Voxa · '+(MODES.find(m=>m.id===st.cfg.mode)?.n||''),menu})}catch(e){console.warn(e)}}
+window.addEventListener('voxa-nav',e=>e.detail==='settings'&&$('[data-v=settings]').click());
 async function regHotkey(){if(!D?.globalShortcut)return;try{if(regKey)await D.globalShortcut.unregister(regKey);regKey='';
  if((await D.permissions.state('shortcuts'))==='denied')return status();
  const ok=await D.globalShortcut.register(st.cfg.hotkey,()=>toggle());regKey=ok?st.cfg.hotkey:'';if(!ok)toast('That hotkey is taken. Try another in Settings.')}catch(e){toast('Hotkey not set: '+e.message)}status()}
@@ -752,7 +772,7 @@ async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop 
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
 async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
  if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
- await startWatcher();startOverlay();showKey();setTray();status()}
+ bindMac();macPush();await startWatcher();startOverlay();showKey();setTray();status()}
 $('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');
 $('#manageBtn').onclick=()=>D?.permissions?D.permissions.manage().then(boot2).catch(e=>toast(e.message)):toast('Install the desktop app first.');
 $('#openDir').onclick=()=>full?D.shell.openPath(dir).catch(e=>toast(e.message)):toast('Needs desktop access.');

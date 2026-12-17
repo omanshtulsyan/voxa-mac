@@ -30,4 +30,13 @@ const desktop = {
   Menu: { setApplicationMenu: noop },
   install: { state: async () => 'installed', open: noop, request: noop }
 };
+if (process.platform === 'darwin') {
+  const clicks = new Map();
+  desktop.macPrefs = { set: p => inv('mac.prefs.set', p) };
+  desktop.tray = { set: o => { clicks.clear(); let n = 0; const menu = (o.menu || []).map(it => { if (it.type === 'separator') return { type: 'separator' }; const { click, ...r } = it; if (click) { r.id = 'm' + (++n); clicks.set(r.id, click); } return r; }); return inv('tray.set', { ...o, menu }); } };
+  desktop.app.quit = () => inv('app.quit');
+  desktop.permissions.state = async k => (k === 'menu-bar' ? 'granted' : k ? 'denied' : { 'full-access': 'granted' });
+  ipc.on('tray.click', (_, id) => { const f = clicks.get(id); if (f) f(); });
+  ipc.on('nav', (_, v) => window.dispatchEvent(new CustomEvent('voxa-nav', { detail: v })));
+}
 window.claude = { use: async name => { if (name === 'desktop') return desktop; throw new Error('not available'); } };

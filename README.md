@@ -31,13 +31,14 @@ Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("
 5. **Pick your talk key.** Right Option is the default. To use the Fn (🌐) key instead, click **Use Fn (🌐) key**, then set System Settings › Keyboard › "Press 🌐 key to" → **Do Nothing**.
 6. **Hold the key, speak, release.** Your text pastes at the blinking cursor in any app.
 
-Closing the window keeps Voxa running in the menu bar.
+Closing the window keeps Voxa running in the menu bar. Choose how it behaves in Settings › Menu bar: show or hide the menu bar icon, when the Dock icon appears (only while the window is open, always, or never), whether the window opens at start, and open at login.
 
 ## What's different on Mac
 
 - **A small Swift helper** (`mac/voxa-helper.swift`) replaces the PowerShell parts. It handles the global talk key, mic recording, and paste at cursor.
 - **Same UI and features** as the Windows app. The Electron code is shared.
 - **A floating pill** shows while you record.
+- **Menu bar mode.** Voxa lives in the menu bar with your talk-key status, styles, Settings and Quit. The Dock icon can hide when the window is closed.
 - **Fn / Globe key support** as a talk key.
 - **A debug log** at `~/.voxa/helper.log`. It never logs your text.
 - **Local Whisper** (optional): `brew install whisper-cpp`, then put a model at `~/whisper/ggml-base.en.bin`.
